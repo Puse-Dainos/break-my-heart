@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="lt">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="URBOO — break my heart. Palik savo žymę ant skydo. Fizinis bilietas, 2027.02.14.">
+    <meta name="theme-color" content="#ffffff">
+    <title>break my heart · Pusedainos</title>
+    <link rel="stylesheet" href="/assets/fonts/sf-pro-display.css">
+    <link rel="stylesheet" href="/Pusedainos-lt-landing_files/pd.css?v=94">
+    <link rel="stylesheet" href="bmh.css?v=1">
+    <link rel="stylesheet" href="original.css?v=2">
+    <link rel="icon" type="image/svg+xml" href="/BB/favicon.svg?v=2">
+</head>
+<body class="pd-body pd-body--home pd-body--collection pd-body--bmh bmh--original">
+    <a href="#pd-main" class="pd-skip-link">Pereiti į turinį</a>
+    <section class="bmh-motion-controls" aria-label="Petal animation controls">
+        <div class="bmh-motion-panel">
+            <label for="bmh-petal-amount"><span>Movement</span><output id="bmh-petal-amount-value" for="bmh-petal-amount">24</output></label>
+            <input id="bmh-petal-amount" type="range" min="0" max="100" step="1" value="24" aria-label="Petal movement">
+            <label for="bmh-petal-speed"><span>Speed</span><output id="bmh-petal-speed-value" for="bmh-petal-speed">35</output></label>
+            <input id="bmh-petal-speed" type="range" min="0" max="100" step="1" value="35" aria-label="Petal speed">
+        </div>
+    </section>
+    <div class="pd-main-wrap">
+        <div class="pd-shell pd-layout pd-layout--collection">
+            <main class="pd-main bmh-stage" id="pd-main" tabindex="-1">
+                <h1 class="pd-sr-only">URBOO — break my heart</h1>
+                <div class="bmh-art" id="bmh-art">
+                    <img class="bmh-layer bmh-portrait bmh-portrait--left" src="/break-my-heart/nor.webp" alt="" draggable="false">
+                    <img class="bmh-layer bmh-layer--right bmh-portrait bmh-portrait--right" src="/break-my-heart/urboo.webp" alt="" draggable="false">
+                    <img class="bmh-shield bmh-layer" src="/break-my-heart/shield.webp" alt="" draggable="false">
+                    <canvas class="bmh-spray" id="bmh-spray" tabindex="0" aria-keyshortcuts="Control+Z Meta+Z" aria-label="Piešimo skydas. Pieškite pele ar pirštu; Ctrl+Z arba Cmd+Z atšaukia paskutinį potėpį. Paspauskite Enter, kad nupieštumėte širdį."></canvas>
+                    <img class="bmh-layer bmh-petals" src="/break-my-heart/petals.webp" alt="" draggable="false">
+                    <p class="bmh-draw">draw something here!</p>
+                    <figure class="bmh-cd" tabindex="0" aria-label="CD šokių muzika, 12 eur. Užveskite arba palieskite, kad pasuktumėte diską.">
+                        <div class="bmh-cd-case">
+                            <span class="bmh-cd-disc"><span class="bmh-cd-disc-crop"><img src="/break-my-heart/disc.webp" alt="" draggable="false"></span></span>
+                            <img class="bmh-cd-cover" src="/urboo/urboo-cd-sokiu-muzika.avif" alt="CD šokių muzika" draggable="false">
+                        </div>
+                        <figcaption><span>CD</span><span>šokių muzika</span><span>12 eur</span></figcaption>
+                    </figure>
+                    <a class="bmh-mark bmh-mark--urboo" href="/urboo/" aria-label="URBOO">URBOO</a>
+                    <p class="bmh-mark bmh-mark--date" aria-label="Vasario 14">0214</p>
+                </div>
+            </main>
+        </div>
+    </div>
+    <div class="bmh-pop" id="bmh-pop" hidden role="dialog" aria-modal="true" aria-labelledby="bmh-offer-title">
+        <div class="bmh-pop-panel">
+            <h2 class="bmh-offer-title" id="bmh-offer-title">SPECIAL OFFER!</h2>
+            <div class="bmh-ticket">
+                <img src="/break-my-heart/pop-up/skydas.webp" alt="" draggable="false">
+                <a class="bmh-ticket-link" href="/urboo/Urboo%20-%20Pusedainos.html" aria-label="Fizinis bilietas Break my heart, 25 eur"></a>
+            </div>
+            <button type="button" class="bmh-x" id="bmh-x" aria-label="Uždaryti">×</button>
+            <p class="bmh-offer-copy"><span>Fizinis bilietas</span><span>“Break my heart”</span><span>25 eur</span></p>
+        </div>
+    </div>
+    <script src="bmh.js?v=2" defer></script>
+    <script src="original.js?v=2" defer></script>
+</body>
+</html>

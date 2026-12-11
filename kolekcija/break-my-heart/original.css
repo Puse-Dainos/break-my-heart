@@ -1,0 +1,85 @@
+/* This file is loaded by the original page only. */
+body.pd-body--bmh.bmh--original .bmh-cd-disc {
+    transform: translateX(0);
+    filter: drop-shadow(0 0 0 transparent);
+    transition: transform .8s cubic-bezier(.22, .8, .24, 1), filter .8s ease;
+}
+body.pd-body--bmh.bmh--original .bmh-cd:is(:hover, :focus-within, .is-active) .bmh-cd-disc {
+    /* A half-cover-width reveal, accounting for the slightly smaller disc. */
+    transform: translateX(56.433%);
+    filter: drop-shadow(2px 6px 6px rgb(0 0 0 / 22%));
+}
+body.pd-body--bmh.bmh--original .bmh-cd:is(:hover, :focus-within, .is-active) .bmh-cd-disc-crop { transform: rotate(110deg); }
+body.bmh--original .bmh-petals-source { display: none; }
+body.bmh--original .bmh-petal-field { overflow: visible; }
+body.bmh--original .bmh-petal-piece { position: absolute; display: block; overflow: hidden; transform-origin: center; }
+body.bmh--original .bmh-petal-piece img { position: absolute; max-width: none; pointer-events: none; }
+
+/* A silent hit area at the top center; the panel also opens with keyboard focus. */
+body.bmh--original .bmh-motion-controls {
+    position: fixed;
+    z-index: 25;
+    top: 0;
+    left: 50%;
+    width: min(440px, calc(100vw - 32px));
+    height: 22px;
+    transform: translateX(-50%);
+}
+body.bmh--original .bmh-motion-panel {
+    position: absolute;
+    top: 8px;
+    left: 0;
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px 25px;
+    padding: 14px 18px 16px;
+    border: 1px solid rgb(255 77 180 / 22%);
+    background: rgb(255 255 255 / 96%);
+    box-shadow: 0 5px 24px rgb(60 25 43 / 7%);
+    opacity: 0;
+    transform: translateY(-5px);
+    pointer-events: none;
+    transition: opacity .18s ease, transform .18s ease;
+}
+body.bmh--original .bmh-motion-controls:is(:hover, :focus-within) .bmh-motion-panel { opacity: 1; transform: none; pointer-events: auto; }
+body.bmh--original .bmh-motion-panel label { display: flex; justify-content: space-between; align-items: baseline; color: #5b4753; font: 500 12px/1.2 var(--bmh-type); }
+body.bmh--original .bmh-motion-panel label[for="bmh-petal-speed"] { grid-column: 2; grid-row: 1; }
+body.bmh--original .bmh-motion-panel output { color: var(--bmh-pink); font-weight: 700; font-variant-numeric: tabular-nums; }
+body.bmh--original .bmh-motion-panel input {
+    width: 100%; min-width: 0; height: 18px; margin: 0; padding: 0;
+    accent-color: var(--bmh-pink); cursor: ew-resize;
+}
+body.bmh--original .bmh-motion-panel input:focus-visible { outline: 1px dotted var(--bmh-pink); outline-offset: 3px; }
+body.bmh--original.is-offer-open .bmh-motion-controls { visibility: hidden; pointer-events: none; }
+
+/* Entrance transforms belong to the portraits/figure; disc hover stays independent. */
+body.bmh--original.has-entrance .bmh-portrait--left {
+    transform-origin: 15% 77%;
+    animation: bmh-original-left-in 1.35s cubic-bezier(.18, .75, .2, 1) both;
+}
+body.bmh--original.has-entrance .bmh-portrait--right {
+    transform-origin: 84% 66%;
+    animation: bmh-original-right-in 1.45s .08s cubic-bezier(.18, .75, .2, 1) both;
+}
+body.bmh--original.has-entrance .bmh-cd { animation: bmh-original-cd-in 1.05s .35s cubic-bezier(.18, .8, .23, 1) both; }
+@keyframes bmh-original-left-in {
+    from { opacity: 0; transform: perspective(1100px) translate3d(-44%, 5%, 0) rotateY(-30deg) rotate(-8deg); }
+    to { opacity: 1; transform: perspective(1100px) translate3d(0, 0, 0) rotateY(0) rotate(0); }
+}
+@keyframes bmh-original-right-in {
+    from { opacity: 0; transform: perspective(1100px) translate3d(44%, 4%, 0) rotateY(30deg) rotate(8deg); }
+    to { opacity: 1; transform: perspective(1100px) translate3d(0, 0, 0) rotateY(0) rotate(0); }
+}
+@keyframes bmh-original-cd-in {
+    from { opacity: 0; transform: translate3d(0, 48cqh, 0); }
+    to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@media (max-width: 720px) and (orientation: portrait) {
+    body.bmh--original .bmh-motion-controls { width: min(360px, calc(100vw - 32px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+    body.bmh--original.has-entrance :is(.bmh-portrait, .bmh-cd) { animation: none; }
+    body.bmh--original .bmh-motion-panel { transition: none; }
+    body.pd-body--bmh.bmh--original .bmh-cd-disc { transition: none; }
+}

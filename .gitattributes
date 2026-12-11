@@ -1,0 +1,3 @@
+# Keep design files byte-for-byte intact and out of text diffs.
+*.ai binary
+*.pdf binary
