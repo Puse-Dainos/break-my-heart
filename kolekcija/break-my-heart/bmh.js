@@ -7,6 +7,7 @@
     if (!art || !canvas || !pop || !closeButton) return;
     const isOriginal = document.body.classList.contains('bmh--original');
     const offerFlash = document.getElementById('bmh-offer-flash');
+    const useNativeTouch = isOriginal && (/Instagram/i.test(navigator.userAgent) || typeof PointerEvent === 'undefined');
 
     const W = 1366, H = 768;
     const shieldSource = document.querySelector('.bmh-shield');
@@ -187,6 +188,13 @@
         updateTools();
         if (offerQueued && !deferOffer) openOffer();
     }
+    function releaseCapture(pointerId) {
+        // Native Touch identifiers are separate from PointerEvent IDs.
+        if (typeof pointerId !== 'number' || typeof canvas.hasPointerCapture !== 'function') return;
+        try {
+            if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+        } catch (_) { /* Painting also works when a WebView rejects capture. */ }
+    }
     function installShieldMask(image, rect) {
         const maskCanvas = document.createElement('canvas');
         maskCanvas.width = FW;
@@ -228,7 +236,7 @@
     new ResizeObserver(fit).observe(canvas);
     updateTools();
 
-    canvas.addEventListener('pointerdown', event => {
+    function startDrawing(event, capturePointer = true) {
         if ((event.pointerType === 'mouse' && event.button !== 0) || drawing) return;
         // A fresh gesture can finish the idle flash without losing its first stroke.
         finishShieldReset?.();
@@ -251,12 +259,16 @@
         last = null;
         cursor = p;
         lastMove = performance.now();
-        if (isOriginal) canvas.focus({ preventScroll: true });
-        canvas.setPointerCapture(event.pointerId);
+        if (isOriginal && capturePointer) {
+            try { canvas.focus({ preventScroll: true }); } catch (_) { /* Focus is optional for touch drawing. */ }
+        }
+        if (capturePointer && typeof canvas.setPointerCapture === 'function') {
+            try { canvas.setPointerCapture(event.pointerId); } catch (_) { /* Keep the first stamp even if capture fails. */ }
+        }
         sprayTo(p);
         frame = requestAnimationFrame(pulse);
-    });
-    canvas.addEventListener('pointermove', event => {
+    }
+    function moveDrawing(event) {
         if (drawingLocked) return;
         if (drawing && event.pointerId !== activePointerId) return;
         const box = canvas.getBoundingClientRect();
@@ -266,13 +278,48 @@
         if (!drawing) return;
         event.preventDefault();
         lastMove = performance.now();
-        const events = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
+        let events = [];
+        try {
+            if (typeof event.getCoalescedEvents === 'function') events = event.getCoalescedEvents() || [];
+        } catch (_) { /* Use the current position when a WebView blocks coalesced events. */ }
         if (events.length) events.forEach(sample => sprayTo(point(sample, box)));
         else sprayTo(p);
+    }
+    canvas.addEventListener('pointerdown', event => {
+        if (!useNativeTouch || event.pointerType !== 'touch') startDrawing(event);
+    });
+    canvas.addEventListener('pointermove', event => {
+        if (!useNativeTouch || event.pointerType !== 'touch') moveDrawing(event);
     });
     canvas.addEventListener('pointerup', stopDraw);
     canvas.addEventListener('pointercancel', stopDraw);
     canvas.addEventListener('lostpointercapture', stopDraw);
+    if (useNativeTouch) {
+        const touchInput = (event, touch, type) => ({
+            type, pointerId: `touch:${touch.identifier}`, pointerType: 'touch', button: 0,
+            clientX: touch.clientX, clientY: touch.clientY,
+            preventDefault() { if (event.cancelable) event.preventDefault(); }
+        });
+        const activeTouch = event => Array.from(event.changedTouches).find(touch => `touch:${touch.identifier}` === activePointerId);
+        // Some embedded browsers expose Pointer Events but handle native touch more reliably.
+        // Keep this path separate so one gesture cannot create two strokes.
+        canvas.addEventListener('touchstart', event => {
+            if (event.cancelable) event.preventDefault();
+            const touch = event.changedTouches[0];
+            if (touch) startDrawing(touchInput(event, touch, 'pointerdown'), false);
+        }, { passive: false });
+        canvas.addEventListener('touchmove', event => {
+            const touch = activeTouch(event);
+            if (touch) moveDrawing(touchInput(event, touch, 'pointermove'));
+        }, { passive: false });
+        for (const type of ['touchend', 'touchcancel']) canvas.addEventListener(type, event => {
+            const touch = activeTouch(event);
+            if (!touch) return;
+            const input = touchInput(event, touch, type === 'touchcancel' ? 'pointercancel' : 'pointerup');
+            input.preventDefault();
+            stopDraw(input);
+        }, { passive: false });
+    }
     canvas.addEventListener('pointerleave', () => canvas.classList.remove('is-hot'));
     canvas.addEventListener('contextmenu', event => event.preventDefault());
     document.addEventListener('visibilitychange', () => {
@@ -298,7 +345,7 @@
         if (!previous) return;
         const pointerId = activePointerId;
         stopDraw(null, true);
-        if (pointerId !== null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+        releaseCapture(pointerId);
         paint.putImageData(previous.pixels, 0, 0);
         painted = previous.painted;
         recordShieldActivity();
@@ -380,8 +427,8 @@
         offerQueued = false;
         const pointerId = activePointerId;
         stopDraw(null, true);
-        if (pointerId !== null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
-        document.body.classList.add('is-shield-resetting');
+        releaseCapture(pointerId);
+        document.body.classList.add('is-shield-resetting', 'has-idle-reset');
         canvas.classList.remove('is-hot');
         canvas.setAttribute('aria-busy', 'true');
         updateTools();
@@ -459,7 +506,7 @@
         }
         const pointerId = activePointerId;
         stopDraw(null, true);
-        if (pointerId !== null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+        releaseCapture(pointerId);
         openOffer();
     }
     function openOffer() {
