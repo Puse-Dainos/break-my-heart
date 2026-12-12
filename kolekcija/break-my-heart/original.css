@@ -9,13 +9,13 @@
 body.pd-body--bmh.bmh--original {
     --bmh-slam-duration: 840ms;
     --bmh-slam-delay: 320ms;
-    --bmh-glow-near: .4px;
-    --bmh-glow-far: 2px;
-    --bmh-glow-softness: .05px;
-    --bmh-glow-white-alpha: .035;
-    --bmh-glow-outer-alpha: .03;
-    --bmh-glow-brightness: 1.022;
-    --bmh-glow-contrast: .997;
+    --bmh-glow-near: 1.2px;
+    --bmh-glow-far: 6px;
+    --bmh-glow-softness: .15px;
+    --bmh-glow-white-alpha: .105;
+    --bmh-glow-outer-alpha: .09;
+    --bmh-glow-brightness: 1.067;
+    --bmh-glow-contrast: .990;
     --bmh-surface-bloom: brightness(var(--bmh-glow-brightness)) contrast(var(--bmh-glow-contrast));
     --bmh-glow-filter: drop-shadow(0 0 var(--bmh-glow-far) rgb(255 255 255 / var(--bmh-glow-outer-alpha)));
     --bmh-text-glow: 0 0 var(--bmh-glow-near) rgb(255 255 255 / var(--bmh-glow-white-alpha)), 0 0 var(--bmh-glow-far) rgb(255 255 255 / var(--bmh-glow-outer-alpha));
@@ -24,8 +24,9 @@ body.bmh--original .bmh-effect-defs { position: fixed; width: 0; height: 0; poin
 /* Fixed portraits use the viewport, independently of the centered poster frame. */
 body.pd-body--bmh.bmh--original,
 body.pd-body--bmh.bmh--original * { rotate: none !important; }
-body.pd-body--bmh.bmh--original .bmh-art { z-index: 4; background: transparent; left: 50%; transform: translate(-52.722368%, -50%); }
-body.bmh--original .bmh-petal-video { position: fixed; inset: 0; z-index: 3; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+/* Center the shield's point on the same axis as the CD, without moving it vertically. */
+body.pd-body--bmh.bmh--original .bmh-art { z-index: 4; background: transparent; left: 50%; transform: translate(-52.763466%, -50%); }
+body.bmh--original .bmh-petal-video { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 body.pd-body--bmh.bmh--original .bmh-portrait-anchor {
     position: fixed;
     bottom: 0;
@@ -54,7 +55,7 @@ body.pd-body--bmh.bmh--original .bmh-mark--date { right: max(9px, env(safe-area-
 body.pd-body--bmh.bmh--original .bmh-cd-anchor {
     position: fixed;
     z-index: 6;
-    left: 52.2%;
+    left: 50%;
     bottom: max(28px, env(safe-area-inset-bottom));
     width: clamp(112px, 10.835vw, 220px);
     transform: translateX(-50%);
@@ -75,7 +76,7 @@ body.pd-body--bmh.bmh--original .bmh-shield-rig {
     transform: scale(1.05);
 }
 /* Filter and paint only the shield, rather than a mostly transparent poster. */
-body.pd-body--bmh.bmh--original .bmh-shield-rig :is(.bmh-shield, .bmh-spray, .bmh-shield-contact-shadow) {
+body.pd-body--bmh.bmh--original .bmh-shield-rig :is(.bmh-shield, .bmh-spray, .bmh-shield-contact-shadow, .bmh-shield-clean-wipe, .bmh-shield-reset-flash) {
     inset: auto;
     left: 38.43338%;
     top: 8.203125%;
@@ -87,10 +88,30 @@ body.pd-body--bmh.bmh--original .bmh-shield-rig .bmh-draw { left: 51.15%; top: 3
 body.pd-body--bmh.bmh--original .bmh-spray.is-hot {
     cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='7.5' stroke='%23ff4db4' stroke-width='.6' fill='%23ff4db4' fill-opacity='.08'/%3E%3Ccircle cx='10' cy='10' r='1' fill='%23ff4db4'/%3E%3C/svg%3E") 10 10, crosshair;
 }
+body.pd-body--bmh.bmh--original.is-shield-locked .bmh-spray { pointer-events: none; cursor: default; }
+body.pd-body--bmh.bmh--original.is-shield-locked .bmh-draw { opacity: 0; visibility: hidden; }
+body.bmh--original .bmh-shield-reset-flash { position: absolute; z-index: 6; pointer-events: none; filter: brightness(0) invert(1); }
 body.bmh--original.is-shield-entering .bmh-shield-rig { z-index: 8; }
 body.bmh--original.is-shield-entering .bmh-spray { display: none; }
 body.bmh--original.is-shield-entering .bmh-draw { opacity: 0; }
-body.bmh--original.is-offer-open .bmh-shield-rig { visibility: hidden; }
+body.bmh--original .bmh-shield-clean-wipe { position: absolute; z-index: 3; pointer-events: none; }
+body.bmh--original .bmh-shield-clean-wipe > :is(.bmh-shield-clean-art, .bmh-shield-clean-burn) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    mask-size: 300% 100%;
+    mask-position: 80% 0;
+    mask-repeat: no-repeat;
+}
+body.bmh--original .bmh-shield-clean-art {
+    filter: var(--bmh-surface-bloom);
+    mask-image: linear-gradient(110deg, transparent 46%, #000 54%);
+}
+body.bmh--original .bmh-shield-clean-burn {
+    mask-image: linear-gradient(110deg, transparent 43%, #000 47%, #000 50%, transparent 54%);
+}
+body.pd-body--bmh.bmh--original.is-offer-open :is(.bmh-shield-rig, .bmh-shield, .bmh-spray) { visibility: visible; }
 body.bmh--original .bmh-shield-rig::after { content: ""; position: absolute; pointer-events: none; opacity: 0; }
 body.bmh--original .bmh-shield-contact-shadow {
     position: absolute;
@@ -120,7 +141,7 @@ body.pd-body--bmh.bmh--original .bmh-cd-case { filter: var(--bmh-surface-bloom) 
 /* Leave room above the heading and below the price, even on short screens. */
 body.pd-body--bmh.bmh--original .bmh-pop-panel { width: min(88vw, 156.5dvh); }
 body.pd-body--bmh.bmh--original .bmh-pop { transition: opacity .32s ease; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-body.bmh--original.is-offer-closing :is(.bmh-art, .bmh-cd-anchor) { animation: bmh-original-offer-return .32s ease both; }
+body.bmh--original.is-offer-closing .bmh-cd-anchor { animation: bmh-original-offer-return .32s ease both; }
 @keyframes bmh-original-offer-return { from { opacity: 0; } to { opacity: 1; } }
 body.bmh--original .bmh-offer-flash { position: fixed; inset: 0; z-index: 80; background: #fff; opacity: 0; visibility: hidden; pointer-events: none; }
 body.bmh--original.is-offer-flashing .bmh-offer-flash { visibility: visible; animation: bmh-original-offer-flash 460ms linear both; }
@@ -260,12 +281,15 @@ body.bmh--original.has-entrance .bmh-petal-flight {
     body.pd-body--bmh.bmh--original .bmh-art {
         width: 177.864583dvh;
         max-width: 300vw;
-        transform: translate(-52.717895%, -50%);
+        transform: translate(-52.750773%, -50%);
     }
     body.pd-body--bmh.bmh--original .bmh-shield-rig { scale: .8; }
 }
 @media (max-width: 720px), (hover: none) and (pointer: coarse) {
-    body.pd-body--bmh.bmh--original .bmh-portrait-anchor { opacity: .6; }
+    /* Fade the colors toward white while keeping each subject opaque to the video. */
+    body.pd-body--bmh.bmh--original .bmh-portrait {
+        filter: var(--bmh-surface-bloom) contrast(.4285714) brightness(1.4) var(--bmh-glow-filter);
+    }
 }
 @media (max-width: 720px) and (orientation: portrait) {
     body.pd-body--bmh.bmh--original .bmh-art { left: 0; transform: none; }
@@ -280,7 +304,7 @@ body.bmh--original.has-entrance .bmh-petal-flight {
         filter: blur(10px);
     }
     body.pd-body--bmh.bmh--original .bmh-cd-anchor .bmh-cd figcaption span:last-child { margin-top: 6px; font-size: 18px; }
-    body.pd-body--bmh.bmh--original .bmh-shield-rig { left: -70.255065%; top: 65px; width: 235%; height: auto; aspect-ratio: 1366 / 768; }
+    body.pd-body--bmh.bmh--original .bmh-shield-rig { left: -70.351645%; top: 65px; width: 235%; height: auto; aspect-ratio: 1366 / 768; }
     body.pd-body--bmh.bmh--original .bmh-portrait-anchor { width: 240vw; }
     body.pd-body--bmh.bmh--original .bmh-portrait-anchor--left { left: calc(-50vw + 25px); }
     body.pd-body--bmh.bmh--original .bmh-portrait-anchor--right { left: -110vw; right: auto; }
@@ -288,9 +312,11 @@ body.bmh--original.has-entrance .bmh-petal-flight {
     body.bmh--original .bmh-motion-panel { gap: 7px 12px; padding: 12px 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
+    body.bmh--original .bmh-shield-reset-flash { display: none; }
+    body.bmh--original .bmh-shield-clean-wipe { display: none; }
     body.bmh--original .bmh-offer-flash { display: none; }
     body.pd-body--bmh.bmh--original .bmh-pop { transition: none; }
-    body.bmh--original.is-offer-closing :is(.bmh-art, .bmh-cd-anchor) { animation: none; }
+    body.bmh--original.is-offer-closing .bmh-cd-anchor { animation: none; }
     body.bmh--original.has-entrance :is(.bmh-portrait, .bmh-cd, .bmh-shield-rig, .bmh-petal-flight),
     body.bmh--original .bmh-shield-contact-shadow,
     body.bmh--original .bmh-shield-rig::after { animation: none; }

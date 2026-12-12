@@ -23,11 +23,13 @@
     paint.translate(-FX, -FY);
     const shield = new Image();
     const alphaFloor = Math.min(254, Math.max(0, Number(shieldSource?.getAttribute('data-alpha-floor')) || 0));
-    const returnedShieldSrc = isOriginal && shieldSource?.getAttribute('data-after-shield-src');
-    const returnedShield = returnedShieldSrc ? new Image() : null;
-    if (returnedShield) returnedShield.src = returnedShieldSrc;
-    const returnedShieldReady = returnedShield ? returnedShield.decode().then(() => returnedShield, () => null) : Promise.resolve(null);
-    let returnedShieldApplied = false;
+    const sprayedShieldSrc = isOriginal && shieldSource?.getAttribute('data-shield-src');
+    const cleanShieldSrc = isOriginal && shieldSource?.getAttribute('data-clean-shield-src');
+    const cleanShield = cleanShieldSrc ? new Image() : null;
+    if (cleanShield) cleanShield.src = cleanShieldSrc;
+    const cleanShieldReady = cleanShield ? cleanShield.decode().then(() => cleanShield, () => null) : Promise.resolve(null);
+    let cleanShieldApplied = false;
+    let cleanShieldUpdate = null;
     let shieldFrame = null;
     const undoButton = document.querySelector('[data-action="undo"]');
     const clearButton = document.querySelector('[data-action="clear"]');
@@ -44,8 +46,10 @@
     let pendingRender = false;
     let offerQueued = false;
     let drawingStarted = false;
+    let drawingLocked = false;
     let offerHasOpened = false;
     let lastDrawingActivity = 0;
+    let shieldIdleTimer = null;
     let drawingOfferTimer = null;
     let offerRevealTimer = null;
     let offerFlashTimer = null;
@@ -54,8 +58,8 @@
     let returnFocus = null;
 
     function updateTools() {
-        if (undoButton) undoButton.disabled = history.length === 0;
-        if (clearButton) clearButton.disabled = !painted;
+        if (undoButton) undoButton.disabled = drawingLocked || history.length === 0;
+        if (clearButton) clearButton.disabled = drawingLocked || !painted;
         art.classList.toggle('is-painted', painted);
     }
     function remember() {
@@ -188,7 +192,7 @@
         requestRender();
     }
     shield.onload = () => {
-        if (!returnedShieldApplied) installShieldMask(shield, sourceRect);
+        if (!cleanShieldApplied) installShieldMask(shield, sourceRect);
     };
     // Register the load handler first, including when the image is cached.
     shield.src = shieldSource ? (shieldSource.getAttribute('data-shield-src') || shieldSource.currentSrc || shieldSource.src) : '/break-my-heart/shield.webp';
@@ -196,7 +200,7 @@
     updateTools();
 
     canvas.addEventListener('pointerdown', event => {
-        if ((event.pointerType === 'mouse' && event.button !== 0) || drawing) return;
+        if (drawingLocked || (event.pointerType === 'mouse' && event.button !== 0) || drawing) return;
         const p = point(event);
         if (!onShield(p.x, p.y)) return;
         event.preventDefault();
@@ -211,6 +215,7 @@
         frame = requestAnimationFrame(pulse);
     });
     canvas.addEventListener('pointermove', event => {
+        if (drawingLocked) return;
         if (drawing && event.pointerId !== activePointerId) return;
         const box = canvas.getBoundingClientRect();
         const p = point(event, box);
@@ -229,7 +234,7 @@
     canvas.addEventListener('contextmenu', event => event.preventDefault());
     document.addEventListener('visibilitychange', () => { if (document.hidden) stopDraw(); });
     canvas.addEventListener('keydown', event => {
-        if (event.key !== 'Enter' || !mask) return;
+        if (drawingLocked || event.key !== 'Enter' || !mask) return;
         event.preventDefault();
         remember();
         last = null;
@@ -240,6 +245,7 @@
         last = null;
     });
     function undoDrawing() {
+        if (drawingLocked) return;
         const previous = history.pop();
         if (!previous) return;
         const pointerId = activePointerId;
@@ -247,6 +253,7 @@
         if (pointerId !== null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
         paint.putImageData(previous.pixels, 0, 0);
         painted = previous.painted;
+        recordShieldActivity();
         updateTools();
         requestRender();
         if (offerQueued) openOffer();
@@ -254,7 +261,7 @@
     if (undoButton) undoButton.addEventListener('click', undoDrawing);
     if (isOriginal) {
         document.addEventListener('keydown', event => {
-            if (event.defaultPrevented || event.isComposing || event.shiftKey || event.altKey || !pop.hidden || offerRevealTimer !== null || offerClosing) return;
+            if (drawingLocked || event.defaultPrevented || event.isComposing || event.shiftKey || event.altKey || !pop.hidden || offerRevealTimer !== null || offerClosing) return;
             if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return;
             const target = event.target;
             if (target instanceof Element && (target.isContentEditable || target.closest('input, textarea, select'))) return;
@@ -264,10 +271,11 @@
         });
     }
     if (clearButton) clearButton.addEventListener('click', () => {
-        if (!painted) return;
+        if (drawingLocked || !painted) return;
         remember();
         paint.clearRect(FX, FY, FW, FH);
         painted = false;
+        recordShieldActivity();
         updateTools();
         requestRender();
     });
@@ -283,12 +291,93 @@
     }
 
     function recordDrawingActivity() {
-        if (!isOriginal || offerHasOpened) return;
-        lastDrawingActivity = performance.now();
-        if (drawingStarted) return;
-        drawingStarted = true;
+        if (!isOriginal || drawingLocked) return;
+        const firstStroke = !drawingStarted;
+        if (firstStroke) {
+            drawingStarted = true;
+            if (!cleanShieldApplied) void wipeAndCleanShield();
+        }
+        recordShieldActivity();
+        if (offerHasOpened) return;
+        if (!firstStroke) return;
         clearTimeout(drawingOfferTimer);
         drawingOfferTimer = setTimeout(checkDrawingIdle, 1500);
+    }
+    function recordShieldActivity() {
+        if (!isOriginal || drawingLocked) return;
+        lastDrawingActivity = performance.now();
+        if (shieldIdleTimer === null && pop.hidden && !offerClosing && offerRevealTimer === null) {
+            shieldIdleTimer = setTimeout(checkShieldIdle, 15000);
+        }
+    }
+    function checkShieldIdle() {
+        shieldIdleTimer = null;
+        if (drawingLocked || !pop.hidden || offerClosing || offerRevealTimer !== null) return;
+        const remaining = 15000 - (performance.now() - lastDrawingActivity);
+        if (remaining > 0) {
+            shieldIdleTimer = setTimeout(checkShieldIdle, remaining);
+            return;
+        }
+        void resetSprayedShield();
+    }
+    async function resetSprayedShield() {
+        if (!isOriginal || drawingLocked) return;
+        drawingLocked = true;
+        clearTimeout(shieldIdleTimer);
+        clearTimeout(drawingOfferTimer);
+        shieldIdleTimer = drawingOfferTimer = null;
+        offerQueued = false;
+        const pointerId = activePointerId;
+        stopDraw(null, true);
+        if (pointerId !== null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+        document.body.classList.add('is-shield-locked');
+        canvas.classList.remove('is-hot');
+        canvas.setAttribute('aria-disabled', 'true');
+        canvas.setAttribute('aria-label', 'Piešimas baigtas. Skydas atstatytas.');
+        canvas.tabIndex = -1;
+        if (document.activeElement === canvas) canvas.blur();
+        updateTools();
+        let restored = false;
+        const restore = () => {
+            if (restored) return;
+            restored = true;
+            const visibleImage = shieldSource.querySelector('image');
+            shieldSource.setAttribute('viewBox', sourceRect.join(' '));
+            shieldSource.setAttribute('data-source-rect', sourceRect.join(' '));
+            shieldSource.setAttribute('data-shield-src', sprayedShieldSrc);
+            visibleImage.setAttribute('width', shield.naturalWidth);
+            visibleImage.setAttribute('height', shield.naturalHeight);
+            visibleImage.setAttribute('href', sprayedShieldSrc);
+            cleanShieldApplied = false;
+            document.body.classList.remove('is-shield-clean');
+            paint.clearRect(FX, FY, FW, FH);
+            history.length = 0;
+            painted = false;
+            installShieldMask(shield, sourceRect);
+            updateTools();
+        };
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            restore();
+            return;
+        }
+        const flash = shieldSource.cloneNode(true);
+        flash.setAttribute('class', 'bmh-shield-reset-flash');
+        shieldSource.parentElement.append(flash);
+        const swap = setTimeout(restore, 140);
+        const cleanup = setTimeout(() => { restore(); flash.remove(); }, 1000);
+        try {
+            await flash.animate([
+                { opacity: 0, offset: 0 },
+                { opacity: 1, offset: .2 },
+                { opacity: 1, offset: .3 },
+                { opacity: 0, offset: 1 }
+            ], { duration: 700, easing: 'ease-out', fill: 'forwards' }).finished;
+        } finally {
+            clearTimeout(swap);
+            clearTimeout(cleanup);
+            restore();
+            flash.remove();
+        }
     }
     function checkDrawingIdle() {
         drawingOfferTimer = null;
@@ -306,10 +395,12 @@
     }
     function openOffer() {
         offerQueued = false;
-        if (!pop.hidden || offerClosing || document.body.classList.contains('is-offer-flashing')) return;
+        if (drawingLocked || !pop.hidden || offerClosing || document.body.classList.contains('is-offer-flashing')) return;
         if (drawing) { offerQueued = true; return; }
         clearTimeout(drawingOfferTimer);
         drawingOfferTimer = null;
+        clearTimeout(shieldIdleTimer);
+        shieldIdleTimer = null;
         offerHasOpened = true;
         returnFocus = document.activeElement;
         art.closest('.pd-main-wrap').inert = true;
@@ -331,22 +422,69 @@
             }, 460);
         } else revealOffer();
     }
-    async function applyReturnedShield() {
-        if (returnedShieldApplied || !returnedShieldSrc) return;
-        const image = await returnedShieldReady;
-        if (!image) return;
-        const rect = readRect('data-after-source-rect');
-        if (!validRect(rect)) return;
-        const visibleImage = shieldSource.querySelector('image');
-        returnedShieldApplied = true;
-        shieldSource.setAttribute('viewBox', rect.join(' '));
-        shieldSource.setAttribute('data-source-rect', rect.join(' '));
-        shieldSource.setAttribute('data-shield-src', returnedShieldSrc);
-        visibleImage.setAttribute('width', image.naturalWidth);
-        visibleImage.setAttribute('height', image.naturalHeight);
-        visibleImage.setAttribute('href', returnedShieldSrc);
-        installShieldMask(image, rect);
-        document.body.classList.add('has-returned-shield');
+    function applyCleanShield() {
+        if (drawingLocked || cleanShieldApplied || !cleanShieldSrc) return Promise.resolve();
+        if (cleanShieldUpdate) return cleanShieldUpdate;
+        cleanShieldUpdate = cleanShieldReady.then(image => {
+            if (!image || drawingLocked) return;
+            const rect = readRect('data-clean-source-rect');
+            if (!validRect(rect)) return;
+            const visibleImage = shieldSource.querySelector('image');
+            cleanShieldApplied = true;
+            shieldSource.setAttribute('viewBox', rect.join(' '));
+            shieldSource.setAttribute('data-source-rect', rect.join(' '));
+            shieldSource.setAttribute('data-shield-src', cleanShieldSrc);
+            visibleImage.setAttribute('width', image.naturalWidth);
+            visibleImage.setAttribute('height', image.naturalHeight);
+            visibleImage.setAttribute('href', cleanShieldSrc);
+            // Replace the base artwork and mask; keep visitor ink and undo history.
+            installShieldMask(image, rect);
+            document.body.classList.add('is-shield-clean');
+        });
+        return cleanShieldUpdate;
+    }
+    function makeShieldBurnMask() {
+        const burn = document.createElement('canvas');
+        burn.width = FW;
+        burn.height = FH;
+        const burnContext = burn.getContext('2d');
+        burnContext.drawImage(shield, ...sourceRect, 0, 0, FW, FH);
+        const pixels = burnContext.getImageData(0, 0, FW, FH);
+        const rgba = pixels.data;
+        for (let i = 0; i < rgba.length; i += 4) {
+            // Only the entry artwork is magenta; the metal is neutral gray.
+            // A soft chroma key keeps the fine spray mist in the burn edge.
+            const magenta = Math.min(rgba[i] - rgba[i + 1], rgba[i + 2] - rgba[i + 1]);
+            const amount = Math.max(0, Math.min(1, (magenta - 5) / 20));
+            rgba[i + 3] *= amount * amount * (3 - 2 * amount);
+            rgba[i] = rgba[i + 1] = rgba[i + 2] = 255;
+        }
+        burnContext.putImageData(pixels, 0, 0);
+        burn.className = 'bmh-shield-clean-burn';
+        return burn;
+    }
+    async function wipeAndCleanShield() {
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return applyCleanShield();
+        const wipe = document.createElement('div');
+        wipe.className = 'bmh-shield-clean-wipe';
+        wipe.setAttribute('aria-hidden', 'true');
+        const artwork = shieldSource.cloneNode(true);
+        artwork.setAttribute('class', 'bmh-shield-clean-art');
+        const burn = makeShieldBurnMask();
+        wipe.append(artwork, burn);
+        // Stay below the visitor's ink, so the wipe never erases their marks.
+        shieldSource.parentElement.insertBefore(wipe, canvas);
+        const cleanup = setTimeout(() => wipe.remove(), 2000);
+        try {
+            await applyCleanShield();
+            const frames = [{ maskPosition: '80% 0' }, { maskPosition: '15% 0' }];
+            const timing = { duration: 700, easing: 'linear', fill: 'forwards' };
+            // Native mask animations avoid a drawing loop or per-frame pixel work.
+            await Promise.all([artwork, burn].map(layer => layer.animate(frames, timing).finished));
+        } finally {
+            clearTimeout(cleanup);
+            wipe.remove();
+        }
     }
     function finishCloseOffer() {
         if (!offerClosing) return;
@@ -357,6 +495,7 @@
         document.body.classList.remove('is-offer-open', 'is-offer-flashing', 'is-offer-closing');
         art.closest('.pd-main-wrap').inert = false;
         offerClosing = false;
+        recordShieldActivity();
         if (isOriginal) document.dispatchEvent(new Event('bmh:offer-closed'));
         try { sessionStorage.setItem('bmh-offer-closed', '1'); } catch (_) { /* Storage is optional. */ }
         const focusTarget = returnFocus && returnFocus !== document.body && returnFocus.isConnected ? returnFocus : canvas;
@@ -373,7 +512,7 @@
         document.body.classList.remove('is-offer-flashing');
         if (isOriginal) {
             pop.inert = true;
-            await applyReturnedShield();
+            await applyCleanShield();
         }
         document.body.classList.remove('is-offer-open');
         if (isOriginal) document.body.classList.add('is-offer-closing');
