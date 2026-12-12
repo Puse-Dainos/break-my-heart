@@ -9,13 +9,13 @@
 body.pd-body--bmh.bmh--original {
     --bmh-slam-duration: 840ms;
     --bmh-slam-delay: 320ms;
-    --bmh-glow-near: 1.2px;
-    --bmh-glow-far: 6px;
-    --bmh-glow-softness: .15px;
-    --bmh-glow-white-alpha: .105;
-    --bmh-glow-outer-alpha: .09;
-    --bmh-glow-brightness: 1.067;
-    --bmh-glow-contrast: .990;
+    --bmh-glow-near: .4px;
+    --bmh-glow-far: 2px;
+    --bmh-glow-softness: .05px;
+    --bmh-glow-white-alpha: .035;
+    --bmh-glow-outer-alpha: .03;
+    --bmh-glow-brightness: 1.022;
+    --bmh-glow-contrast: .997;
     --bmh-surface-bloom: brightness(var(--bmh-glow-brightness)) contrast(var(--bmh-glow-contrast));
     --bmh-glow-filter: drop-shadow(0 0 var(--bmh-glow-far) rgb(255 255 255 / var(--bmh-glow-outer-alpha)));
     --bmh-text-glow: 0 0 var(--bmh-glow-near) rgb(255 255 255 / var(--bmh-glow-white-alpha)), 0 0 var(--bmh-glow-far) rgb(255 255 255 / var(--bmh-glow-outer-alpha));
@@ -24,7 +24,8 @@ body.bmh--original .bmh-effect-defs { position: fixed; width: 0; height: 0; poin
 /* Fixed portraits use the viewport, independently of the centered poster frame. */
 body.pd-body--bmh.bmh--original,
 body.pd-body--bmh.bmh--original * { rotate: none !important; }
-body.pd-body--bmh.bmh--original .bmh-art { z-index: 3; background: transparent; }
+body.pd-body--bmh.bmh--original .bmh-art { z-index: 4; background: transparent; }
+body.bmh--original .bmh-petal-video { position: fixed; inset: 0; z-index: 3; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 body.pd-body--bmh.bmh--original .bmh-portrait-anchor {
     position: fixed;
     bottom: 0;
@@ -83,10 +84,12 @@ body.pd-body--bmh.bmh--original .bmh-shield-rig :is(.bmh-shield, .bmh-spray, .bm
     aspect-ratio: auto;
 }
 body.pd-body--bmh.bmh--original .bmh-shield-rig .bmh-draw { left: 51.15%; top: 32.25%; font-family: "Europa Grotesk", var(--bmh-type); font-size: 3.91cqh; letter-spacing: -.035em; }
+body.pd-body--bmh.bmh--original .bmh-spray.is-hot {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='7.5' stroke='%23ff4db4' stroke-width='.6' fill='%23ff4db4' fill-opacity='.08'/%3E%3Ccircle cx='10' cy='10' r='1' fill='%23ff4db4'/%3E%3C/svg%3E") 10 10, crosshair;
+}
 body.bmh--original.is-shield-entering .bmh-shield-rig { z-index: 8; }
 body.bmh--original.is-shield-entering .bmh-spray { display: none; }
 body.bmh--original.is-shield-entering .bmh-draw { opacity: 0; }
-body.bmh--original.is-drawing-locked :is(.bmh-spray, .bmh-draw) { display: none; }
 body.bmh--original.is-offer-open .bmh-shield-rig { visibility: hidden; }
 body.bmh--original .bmh-shield-rig::after { content: ""; position: absolute; pointer-events: none; opacity: 0; }
 body.bmh--original .bmh-shield-contact-shadow {
@@ -251,6 +254,9 @@ body.bmh--original.has-entrance .bmh-petal-flight {
 @keyframes bmh-original-cd-in {
     from { opacity: 0; transform: translate3d(0, 48cqh, 0); }
     to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@media (min-width: 721px) and (hover: hover) and (pointer: fine) {
+    body.pd-body--bmh.bmh--original .bmh-shield-rig { scale: .8; }
 }
 @media (max-width: 720px), (hover: none) and (pointer: coarse) {
     body.pd-body--bmh.bmh--original .bmh-portrait-anchor { opacity: .6; }

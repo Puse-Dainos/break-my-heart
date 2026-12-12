@@ -34,7 +34,6 @@
     const history = [];
     let mask;
     let drawing = false;
-    let drawingLocked = false;
     let activePointerId = null;
     let painted = false;
     let last = null;
@@ -66,7 +65,6 @@
     function render() {
         pendingRender = false;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
-        if (drawingLocked) return;
         ctx.globalCompositeOperation = 'source-over';
         ctx.drawImage(ink, 0, 0, canvas.width, canvas.height);
         if (shieldFrame) {
@@ -81,7 +79,6 @@
         requestAnimationFrame(render);
     }
     function fit() {
-        if (drawingLocked) return;
         const box = canvas.getBoundingClientRect();
         if (!box.width || !box.height) return;
         const dpr = Math.min(devicePixelRatio || 1, isOriginal ? 1.5 : 2);
@@ -121,14 +118,15 @@
     }
     const sprayBrushes = isOriginal ? Array.from({ length: 8 }, () => {
         const brush = document.createElement('canvas');
-        brush.width = brush.height = 72;
-        drawSpray(brush.getContext('2d'), 36, 36);
+        brush.width = brush.height = 36;
+        const brushContext = brush.getContext('2d');
+        brushContext.scale(.5, .5);
+        drawSpray(brushContext, 36, 36);
         return brush;
     }) : null;
     function stamp(x, y) {
-        if (drawingLocked) return false;
         if (!onShield(x, y)) return false;
-        if (sprayBrushes) paint.drawImage(sprayBrushes[Math.floor(Math.random() * sprayBrushes.length)], x - 36, y - 36);
+        if (sprayBrushes) paint.drawImage(sprayBrushes[Math.floor(Math.random() * sprayBrushes.length)], x - 18, y - 18);
         else drawSpray(paint, x, y);
         painted = true;
         return true;
@@ -137,7 +135,7 @@
         let changed = false;
         if (last) {
             const dx = p.x - last.x, dy = p.y - last.y;
-            const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 3.5));
+            const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (isOriginal ? 1.75 : 3.5)));
             for (let i = 1; i <= steps; i++) changed = stamp(last.x + dx * i / steps, last.y + dy * i / steps) || changed;
         } else changed = stamp(p.x, p.y);
         last = p;
@@ -148,7 +146,7 @@
         }
     }
     function pulse(time) {
-        if (!drawing || drawingLocked) return;
+        if (!drawing) return;
         // Holding the can still should continue to deposit paint.
         if (time - lastMove > 45 && time - lastPulse > 36 && cursor && stamp(cursor.x, cursor.y)) {
             lastPulse = time;
@@ -168,7 +166,6 @@
         if (offerQueued && !deferOffer) openOffer();
     }
     function installShieldMask(image, rect) {
-        if (drawingLocked) return;
         const maskCanvas = document.createElement('canvas');
         maskCanvas.width = FW;
         maskCanvas.height = FH;
@@ -199,7 +196,7 @@
     updateTools();
 
     canvas.addEventListener('pointerdown', event => {
-        if (drawingLocked || (event.pointerType === 'mouse' && event.button !== 0) || drawing) return;
+        if ((event.pointerType === 'mouse' && event.button !== 0) || drawing) return;
         const p = point(event);
         if (!onShield(p.x, p.y)) return;
         event.preventDefault();
@@ -214,7 +211,6 @@
         frame = requestAnimationFrame(pulse);
     });
     canvas.addEventListener('pointermove', event => {
-        if (drawingLocked) return;
         if (drawing && event.pointerId !== activePointerId) return;
         const box = canvas.getBoundingClientRect();
         const p = point(event, box);
@@ -233,7 +229,7 @@
     canvas.addEventListener('contextmenu', event => event.preventDefault());
     document.addEventListener('visibilitychange', () => { if (document.hidden) stopDraw(); });
     canvas.addEventListener('keydown', event => {
-        if (drawingLocked || event.key !== 'Enter' || !mask) return;
+        if (event.key !== 'Enter' || !mask) return;
         event.preventDefault();
         remember();
         last = null;
@@ -244,7 +240,6 @@
         last = null;
     });
     function undoDrawing() {
-        if (drawingLocked) return;
         const previous = history.pop();
         if (!previous) return;
         const pointerId = activePointerId;
@@ -259,7 +254,7 @@
     if (undoButton) undoButton.addEventListener('click', undoDrawing);
     if (isOriginal) {
         document.addEventListener('keydown', event => {
-            if (drawingLocked || event.defaultPrevented || event.isComposing || event.shiftKey || event.altKey || !pop.hidden || offerRevealTimer !== null || offerClosing) return;
+            if (event.defaultPrevented || event.isComposing || event.shiftKey || event.altKey || !pop.hidden || offerRevealTimer !== null || offerClosing) return;
             if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'z') return;
             const target = event.target;
             if (target instanceof Element && (target.isContentEditable || target.closest('input, textarea, select'))) return;
@@ -269,7 +264,7 @@
         });
     }
     if (clearButton) clearButton.addEventListener('click', () => {
-        if (drawingLocked || !painted) return;
+        if (!painted) return;
         remember();
         paint.clearRect(FX, FY, FW, FH);
         painted = false;
@@ -288,7 +283,7 @@
     }
 
     function recordDrawingActivity() {
-        if (!isOriginal || drawingLocked || offerHasOpened) return;
+        if (!isOriginal || offerHasOpened) return;
         lastDrawingActivity = performance.now();
         if (drawingStarted) return;
         drawingStarted = true;
@@ -297,7 +292,7 @@
     }
     function checkDrawingIdle() {
         drawingOfferTimer = null;
-        if (drawingLocked || offerHasOpened) return;
+        if (offerHasOpened) return;
         const remaining = 1500 - (performance.now() - lastDrawingActivity);
         if (remaining > 0) {
             // A single deadline check avoids creating a timer for every droplet.
@@ -353,27 +348,6 @@
         installShieldMask(image, rect);
         document.body.classList.add('has-returned-shield');
     }
-    function lockDrawing() {
-        if (!isOriginal || drawingLocked) return;
-        const pointerId = activePointerId;
-        stopDraw(null, true);
-        if (pointerId !== null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
-        drawingLocked = true;
-        painted = false;
-        cursor = last = null;
-        history.length = 0;
-        mask = shieldFrame = null;
-        // Clear the artwork and release the paint buffers once drawing is over.
-        ink.width = ink.height = 1;
-        canvas.width = canvas.height = 1;
-        canvas.classList.remove('is-hot');
-        canvas.inert = true;
-        canvas.tabIndex = -1;
-        canvas.setAttribute('aria-hidden', 'true');
-        canvas.removeAttribute('aria-keyshortcuts');
-        document.body.classList.add('is-drawing-locked');
-        updateTools();
-    }
     function finishCloseOffer() {
         if (!offerClosing) return;
         clearTimeout(offerCloseTimer);
@@ -385,8 +359,7 @@
         offerClosing = false;
         if (isOriginal) document.dispatchEvent(new Event('bmh:offer-closed'));
         try { sessionStorage.setItem('bmh-offer-closed', '1'); } catch (_) { /* Storage is optional. */ }
-        const focusTarget = returnFocus && returnFocus !== document.body && returnFocus !== canvas && returnFocus.isConnected
-            ? returnFocus : drawingLocked ? art.closest('main') : canvas;
+        const focusTarget = returnFocus && returnFocus !== document.body && returnFocus.isConnected ? returnFocus : canvas;
         focusTarget?.focus({ preventScroll: true });
     }
     async function closeOffer() {
@@ -400,7 +373,6 @@
         document.body.classList.remove('is-offer-flashing');
         if (isOriginal) {
             pop.inert = true;
-            lockDrawing();
             await applyReturnedShield();
         }
         document.body.classList.remove('is-offer-open');
@@ -434,6 +406,6 @@
     if (new URLSearchParams(location.search).get('offer') === '1') openOffer();
     else if (isOriginal) drawingOfferTimer = setTimeout(() => {
         drawingOfferTimer = null;
-        if (!drawingStarted && !offerHasOpened && !drawingLocked) openOffer();
+        if (!drawingStarted && !offerHasOpened) openOffer();
     }, 5000);
 })();

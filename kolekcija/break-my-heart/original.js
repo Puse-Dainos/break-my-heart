@@ -10,6 +10,7 @@
     const speedOutput = document.getElementById('bmh-petal-speed-value');
     const glowOutput = document.getElementById('bmh-glow-value');
     const source = document.querySelector('img.bmh-petals');
+    const backgroundVideo = document.getElementById('bmh-petal-video');
     const cd = document.querySelector('.bmh-cd');
     const shieldRig = document.getElementById('bmh-shield-rig');
     const shieldVisual = shieldRig.querySelector('.bmh-shield');
@@ -18,8 +19,8 @@
     const contactShadow = shieldVisual.cloneNode(true);
     contactShadow.setAttribute('class', 'bmh-shield-contact-shadow');
     shieldRig.prepend(contactShadow);
-    const storageKey = 'bmh-original-petal-settings-v2';
-    const settings = { amount: 40, speed: 70, glow: 15 };
+    const storageKey = 'bmh-original-petal-settings-v3';
+    const settings = { amount: 23, speed: 44, glow: 5 };
     try {
         const saved = JSON.parse(localStorage.getItem(storageKey));
         for (const key of ['amount', 'speed', 'glow']) {
@@ -30,6 +31,21 @@
     let pieces = [];
     let artworkScale = 1;
     let offerActive = body.classList.contains('is-offer-open') || body.classList.contains('is-offer-flashing');
+    function updateBackgroundVideo() {
+        if (!backgroundVideo) return;
+        if (reducedMotion.matches || navigator.connection?.saveData || document.hidden || offerActive) {
+            backgroundVideo.pause();
+            return;
+        }
+        if (!backgroundVideo.getAttribute('src')) {
+            const userAgent = navigator.userAgent;
+            const iOS = /iP(hone|ad|od)/.test(userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            const safari = /Safari/.test(userAgent) && !/Chrome|Chromium|Edg|OPR|Firefox/.test(userAgent);
+            backgroundVideo.muted = true;
+            backgroundVideo.src = iOS || safari ? backgroundVideo.dataset.hevcSrc : backgroundVideo.dataset.webmSrc;
+        }
+        if (backgroundVideo.paused) backgroundVideo.play()?.catch(() => { /* Keep the transparent poster if autoplay is unavailable. */ });
+    }
     function petalKeyframes({ seed, weight }) {
         const distance = reducedMotion.matches ? 0 : settings.amount * .36 * artworkScale;
         const tilt = reducedMotion.matches ? 0 : settings.amount * .12;
@@ -42,6 +58,7 @@
         });
     }
     function updatePetalMotion(rebuild = false) {
+        updateBackgroundVideo();
         const moving = !!settings.amount && !!settings.speed && !reducedMotion.matches && !document.hidden && !offerActive && !body.classList.contains('is-shield-entering');
         const rate = (.15 + settings.speed * .016) / .71;
         pieces.forEach((piece, index) => {
@@ -97,6 +114,7 @@
     document.addEventListener('visibilitychange', () => updatePetalMotion());
     document.addEventListener('bmh:offer-opening', () => { offerActive = true; updatePetalMotion(); });
     document.addEventListener('bmh:offer-closed', () => { offerActive = false; updatePetalMotion(); });
+    document.addEventListener('pointerdown', updateBackgroundVideo, { once: true, passive: true });
 
     async function preparePetals() {
         try { await source.decode(); } catch (_) { return; }
