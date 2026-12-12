@@ -30,6 +30,8 @@
     const cleanShieldReady = cleanShield ? cleanShield.decode().then(() => cleanShield, () => null) : Promise.resolve(null);
     let cleanShieldApplied = false;
     let cleanShieldUpdate = null;
+    let shieldCycle = 0;
+    let finishShieldReset = null;
     let shieldFrame = null;
     const undoButton = document.querySelector('[data-action="undo"]');
     const clearButton = document.querySelector('[data-action="clear"]');
@@ -37,6 +39,10 @@
     let mask;
     let drawing = false;
     let activePointerId = null;
+    let activeStroke = null;
+    const pendingStrokes = [];
+    let resolveMaskReady;
+    const maskReady = new Promise(resolve => { resolveMaskReady = resolve; });
     let painted = false;
     let last = null;
     let cursor = null;
@@ -47,6 +53,7 @@
     let offerQueued = false;
     let drawingStarted = false;
     let drawingLocked = false;
+    let hasIdleReset = false;
     let offerHasOpened = false;
     let lastDrawingActivity = 0;
     let shieldIdleTimer = null;
@@ -128,20 +135,29 @@
         drawSpray(brushContext, 36, 36);
         return brush;
     }) : null;
-    function stamp(x, y) {
+    function stamp(x, y, stroke = null) {
         if (!onShield(x, y)) return false;
+        if (stroke && !stroke.remembered) {
+            remember();
+            stroke.remembered = true;
+        }
         if (sprayBrushes) paint.drawImage(sprayBrushes[Math.floor(Math.random() * sprayBrushes.length)], x - 18, y - 18);
         else drawSpray(paint, x, y);
         painted = true;
         return true;
     }
-    function sprayTo(p) {
+    function sprayTo(p, stroke = activeStroke) {
+        if (isOriginal && !mask && stroke) {
+            if (stroke.points.length < 2048) stroke.points.push(p);
+            else stroke.points[2047] = p;
+            return;
+        }
         let changed = false;
         if (last) {
             const dx = p.x - last.x, dy = p.y - last.y;
             const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (isOriginal ? 1.75 : 3.5)));
-            for (let i = 1; i <= steps; i++) changed = stamp(last.x + dx * i / steps, last.y + dy * i / steps) || changed;
-        } else changed = stamp(p.x, p.y);
+            for (let i = 1; i <= steps; i++) changed = stamp(last.x + dx * i / steps, last.y + dy * i / steps, stroke) || changed;
+        } else changed = stamp(p.x, p.y, stroke);
         last = p;
         if (changed) {
             recordDrawingActivity();
@@ -152,7 +168,7 @@
     function pulse(time) {
         if (!drawing) return;
         // Holding the can still should continue to deposit paint.
-        if (time - lastMove > 45 && time - lastPulse > 36 && cursor && stamp(cursor.x, cursor.y)) {
+        if (time - lastMove > 45 && time - lastPulse > 36 && cursor && stamp(cursor.x, cursor.y, activeStroke)) {
             lastPulse = time;
             recordDrawingActivity();
             requestRender();
@@ -164,6 +180,8 @@
         if (!drawing) return;
         drawing = false;
         activePointerId = null;
+        if (event?.type === 'pointercancel' && activeStroke) activeStroke.canceled = true;
+        activeStroke = null;
         last = null;
         cancelAnimationFrame(frame);
         updateTools();
@@ -190,6 +208,17 @@
         shieldFrame = maskCanvas;
         fit();
         requestRender();
+        // A quick first touch may finish before the image's load event arrives.
+        // Replay each stroke separately, preserving its undo boundary.
+        const waiting = pendingStrokes.splice(0);
+        for (const stroke of waiting) {
+            const points = stroke.points.splice(0);
+            if (stroke.canceled || drawingLocked || !pop.hidden || offerClosing) continue;
+            last = null;
+            points.forEach(p => sprayTo(p, stroke));
+            if (stroke !== activeStroke) last = null;
+        }
+        resolveMaskReady();
     }
     shield.onload = () => {
         if (!cleanShieldApplied) installShieldMask(shield, sourceRect);
@@ -200,16 +229,29 @@
     updateTools();
 
     canvas.addEventListener('pointerdown', event => {
-        if (drawingLocked || (event.pointerType === 'mouse' && event.button !== 0) || drawing) return;
+        if ((event.pointerType === 'mouse' && event.button !== 0) || drawing) return;
+        // A fresh gesture can finish the idle flash without losing its first stroke.
+        finishShieldReset?.();
+        if (drawingLocked) return;
+        if (isOriginal) {
+            // Claim the gesture before Safari can begin selection or a callout.
+            event.preventDefault();
+            document.body.classList.add('has-shield-interacted');
+            document.dispatchEvent(new Event('bmh:draw-start'));
+        }
         const p = point(event);
-        if (!onShield(p.x, p.y)) return;
+        if (!isOriginal && !onShield(p.x, p.y)) return;
         event.preventDefault();
-        remember();
+        if (isOriginal) {
+            activeStroke = { points: [], remembered: false, canceled: false };
+            if (!mask) pendingStrokes.push(activeStroke);
+        } else remember();
         drawing = true;
         activePointerId = event.pointerId;
         last = null;
         cursor = p;
         lastMove = performance.now();
+        if (isOriginal) canvas.focus({ preventScroll: true });
         canvas.setPointerCapture(event.pointerId);
         sprayTo(p);
         frame = requestAnimationFrame(pulse);
@@ -222,6 +264,7 @@
         canvas.classList.toggle('is-hot', onShield(p.x, p.y));
         cursor = p;
         if (!drawing) return;
+        event.preventDefault();
         lastMove = performance.now();
         const events = event.getCoalescedEvents ? event.getCoalescedEvents() : [];
         if (events.length) events.forEach(sample => sprayTo(point(sample, box)));
@@ -232,15 +275,20 @@
     canvas.addEventListener('lostpointercapture', stopDraw);
     canvas.addEventListener('pointerleave', () => canvas.classList.remove('is-hot'));
     canvas.addEventListener('contextmenu', event => event.preventDefault());
-    document.addEventListener('visibilitychange', () => { if (document.hidden) stopDraw(); });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) return;
+        if (activeStroke) activeStroke.canceled = true;
+        stopDraw();
+    });
     canvas.addEventListener('keydown', event => {
+        if (event.key === 'Enter') finishShieldReset?.();
         if (drawingLocked || event.key !== 'Enter' || !mask) return;
         event.preventDefault();
         remember();
         last = null;
         for (let i = 0; i <= 160; i++) {
             const t = i / 160 * Math.PI * 2;
-            sprayTo({ x: 720 + 5.3 * 16 * Math.pow(Math.sin(t), 3), y: 267 - 5.3 * (13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t)) });
+            sprayTo({ x: 720 + 5.3 * 16 * Math.pow(Math.sin(t), 3), y: 267 - 5.3 * (13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t)) }, null);
         }
         last = null;
     });
@@ -304,7 +352,7 @@
         drawingOfferTimer = setTimeout(checkDrawingIdle, 1500);
     }
     function recordShieldActivity() {
-        if (!isOriginal || drawingLocked) return;
+        if (!isOriginal || drawingLocked || hasIdleReset) return;
         lastDrawingActivity = performance.now();
         if (shieldIdleTimer === null && pop.hidden && !offerClosing && offerRevealTimer === null) {
             shieldIdleTimer = setTimeout(checkShieldIdle, 15000);
@@ -312,7 +360,7 @@
     }
     function checkShieldIdle() {
         shieldIdleTimer = null;
-        if (drawingLocked || !pop.hidden || offerClosing || offerRevealTimer !== null) return;
+        if (drawingLocked || hasIdleReset || !pop.hidden || offerClosing || offerRevealTimer !== null) return;
         const remaining = 15000 - (performance.now() - lastDrawingActivity);
         if (remaining > 0) {
             shieldIdleTimer = setTimeout(checkShieldIdle, remaining);
@@ -321,8 +369,11 @@
         void resetSprayedShield();
     }
     async function resetSprayedShield() {
-        if (!isOriginal || drawingLocked) return;
+        if (!isOriginal || drawingLocked || hasIdleReset) return;
         drawingLocked = true;
+        hasIdleReset = true;
+        shieldCycle++;
+        pendingStrokes.length = 0;
         clearTimeout(shieldIdleTimer);
         clearTimeout(drawingOfferTimer);
         shieldIdleTimer = drawingOfferTimer = null;
@@ -330,12 +381,9 @@
         const pointerId = activePointerId;
         stopDraw(null, true);
         if (pointerId !== null && canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
-        document.body.classList.add('is-shield-locked');
+        document.body.classList.add('is-shield-resetting');
         canvas.classList.remove('is-hot');
-        canvas.setAttribute('aria-disabled', 'true');
-        canvas.setAttribute('aria-label', 'Piešimas baigtas. Skydas atstatytas.');
-        canvas.tabIndex = -1;
-        if (document.activeElement === canvas) canvas.blur();
+        canvas.setAttribute('aria-busy', 'true');
         updateTools();
         let restored = false;
         const restore = () => {
@@ -349,6 +397,9 @@
             visibleImage.setAttribute('height', shield.naturalHeight);
             visibleImage.setAttribute('href', sprayedShieldSrc);
             cleanShieldApplied = false;
+            cleanShieldUpdate = null;
+            drawingStarted = false;
+            last = cursor = null;
             document.body.classList.remove('is-shield-clean');
             paint.clearRect(FX, FY, FW, FH);
             history.length = 0;
@@ -356,27 +407,45 @@
             installShieldMask(shield, sourceRect);
             updateTools();
         };
-        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        let finished = false;
+        let flash = null;
+        let animation = null;
+        let swap = null;
+        let cleanup = null;
+        const finish = () => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(swap);
+            clearTimeout(cleanup);
             restore();
+            animation?.cancel();
+            flash?.remove();
+            drawingLocked = false;
+            document.body.classList.remove('is-shield-resetting');
+            canvas.removeAttribute('aria-busy');
+            if (finishShieldReset === finish) finishShieldReset = null;
+            updateTools();
+        };
+        finishShieldReset = finish;
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            finish();
             return;
         }
-        const flash = shieldSource.cloneNode(true);
+        flash = shieldSource.cloneNode(true);
         flash.setAttribute('class', 'bmh-shield-reset-flash');
         shieldSource.parentElement.append(flash);
-        const swap = setTimeout(restore, 140);
-        const cleanup = setTimeout(() => { restore(); flash.remove(); }, 1000);
+        swap = setTimeout(restore, 140);
+        cleanup = setTimeout(finish, 1000);
         try {
-            await flash.animate([
+            animation = flash.animate([
                 { opacity: 0, offset: 0 },
                 { opacity: 1, offset: .2 },
                 { opacity: 1, offset: .3 },
                 { opacity: 0, offset: 1 }
-            ], { duration: 700, easing: 'ease-out', fill: 'forwards' }).finished;
+            ], { duration: 700, easing: 'ease-out', fill: 'forwards' });
+            await animation.finished.catch(() => {});
         } finally {
-            clearTimeout(swap);
-            clearTimeout(cleanup);
-            restore();
-            flash.remove();
+            finish();
         }
     }
     function checkDrawingIdle() {
@@ -402,6 +471,7 @@
         clearTimeout(shieldIdleTimer);
         shieldIdleTimer = null;
         offerHasOpened = true;
+        pendingStrokes.length = 0;
         returnFocus = document.activeElement;
         art.closest('.pd-main-wrap').inert = true;
         pop.inert = false;
@@ -425,8 +495,9 @@
     function applyCleanShield() {
         if (drawingLocked || cleanShieldApplied || !cleanShieldSrc) return Promise.resolve();
         if (cleanShieldUpdate) return cleanShieldUpdate;
+        const cycle = shieldCycle;
         cleanShieldUpdate = cleanShieldReady.then(image => {
-            if (!image || drawingLocked) return;
+            if (!image || drawingLocked || cycle !== shieldCycle) return;
             const rect = readRect('data-clean-source-rect');
             if (!validRect(rect)) return;
             const visibleImage = shieldSource.querySelector('image');
@@ -543,8 +614,11 @@
         }
     });
     if (new URLSearchParams(location.search).get('offer') === '1') openOffer();
-    else if (isOriginal) drawingOfferTimer = setTimeout(() => {
-        drawingOfferTimer = null;
-        if (!drawingStarted && !offerHasOpened) openOffer();
-    }, 5000);
+    else if (isOriginal) maskReady.then(() => {
+        if (drawingStarted || offerHasOpened) return;
+        drawingOfferTimer = setTimeout(() => {
+            drawingOfferTimer = null;
+            if (!drawingStarted && !offerHasOpened) openOffer();
+        }, 5000);
+    });
 })();

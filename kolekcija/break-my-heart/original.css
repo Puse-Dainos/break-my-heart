@@ -21,6 +21,12 @@ body.pd-body--bmh.bmh--original {
     --bmh-text-glow: 0 0 var(--bmh-glow-near) rgb(255 255 255 / var(--bmh-glow-white-alpha)), 0 0 var(--bmh-glow-far) rgb(255 255 255 / var(--bmh-glow-outer-alpha));
 }
 body.bmh--original .bmh-effect-defs { position: fixed; width: 0; height: 0; pointer-events: none; }
+body.bmh--original .bmh-stage {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+body.bmh--original :is(.bmh-shield-rig, .bmh-spray) { touch-action: none; }
 /* Fixed portraits use the viewport, independently of the centered poster frame. */
 body.pd-body--bmh.bmh--original,
 body.pd-body--bmh.bmh--original * { rotate: none !important; }
@@ -88,11 +94,9 @@ body.pd-body--bmh.bmh--original .bmh-shield-rig .bmh-draw { left: 51.15%; top: 3
 body.pd-body--bmh.bmh--original .bmh-spray.is-hot {
     cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='7.5' stroke='%23ff4db4' stroke-width='.6' fill='%23ff4db4' fill-opacity='.08'/%3E%3Ccircle cx='10' cy='10' r='1' fill='%23ff4db4'/%3E%3C/svg%3E") 10 10, crosshair;
 }
-body.pd-body--bmh.bmh--original.is-shield-locked .bmh-spray { pointer-events: none; cursor: default; }
-body.pd-body--bmh.bmh--original.is-shield-locked .bmh-draw { opacity: 0; visibility: hidden; }
+body.pd-body--bmh.bmh--original.is-shield-resetting .bmh-draw { opacity: 0; visibility: hidden; }
 body.bmh--original .bmh-shield-reset-flash { position: absolute; z-index: 6; pointer-events: none; filter: brightness(0) invert(1); }
 body.bmh--original.is-shield-entering .bmh-shield-rig { z-index: 8; }
-body.bmh--original.is-shield-entering .bmh-spray { display: none; }
 body.bmh--original.is-shield-entering .bmh-draw { opacity: 0; }
 body.bmh--original .bmh-shield-clean-wipe { position: absolute; z-index: 3; pointer-events: none; }
 body.bmh--original .bmh-shield-clean-wipe > :is(.bmh-shield-clean-art, .bmh-shield-clean-burn) {

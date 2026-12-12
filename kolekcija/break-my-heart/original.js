@@ -173,12 +173,13 @@
 
     function finishShieldArrival() {
         body.classList.remove('is-shield-entering');
-        shieldRig.inert = false;
         contactShadow.remove();
         updatePetalMotion();
-        // Showing the canvas now lets its ResizeObserver size it at the final,
-        // unrotated pose before drawing begins.
     }
+    // Let the first gesture settle the shield before mapping its paint coordinates.
+    document.addEventListener('bmh:draw-start', () => {
+        if (body.classList.contains('is-shield-entering')) finishShieldArrival();
+    });
     function skipEntrances() {
         body.classList.remove('has-entrance');
         body.style.removeProperty('--bmh-entrance-play-state');
@@ -196,10 +197,9 @@
 
     // Decode the artwork before starting one shared entrance
     // clock. Drawing waits until the 3D flight has settled flat on the screen.
-    if (!reducedMotion.matches) {
+    if (!reducedMotion.matches && !body.classList.contains('has-shield-interacted')) {
         body.classList.add('has-entrance', 'is-shield-entering');
         body.style.setProperty('--bmh-entrance-play-state', 'paused');
-        shieldRig.inert = true;
         const entrances = [...document.querySelectorAll('.bmh-portrait, .bmh-cd, .bmh-shield-rig')];
         entrances.forEach(element => { element.style.animationPlayState = 'paused'; });
         const images = [...document.querySelectorAll('.bmh-portrait, .bmh-cd img')];
