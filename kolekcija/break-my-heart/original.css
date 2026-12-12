@@ -24,7 +24,7 @@ body.bmh--original .bmh-effect-defs { position: fixed; width: 0; height: 0; poin
 /* Fixed portraits use the viewport, independently of the centered poster frame. */
 body.pd-body--bmh.bmh--original,
 body.pd-body--bmh.bmh--original * { rotate: none !important; }
-body.pd-body--bmh.bmh--original .bmh-art { z-index: 4; background: transparent; }
+body.pd-body--bmh.bmh--original .bmh-art { z-index: 4; background: transparent; left: 50%; transform: translate(-52.722368%, -50%); }
 body.bmh--original .bmh-petal-video { position: fixed; inset: 0; z-index: 3; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 body.pd-body--bmh.bmh--original .bmh-portrait-anchor {
     position: fixed;
@@ -255,13 +255,20 @@ body.bmh--original.has-entrance .bmh-petal-flight {
     from { opacity: 0; transform: translate3d(0, 48cqh, 0); }
     to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-@media (min-width: 721px) and (hover: hover) and (pointer: fine) {
+@media (min-width: 721px) {
+    /* A height-based poster frame keeps the shield at roughly 47vh. */
+    body.pd-body--bmh.bmh--original .bmh-art {
+        width: 177.864583dvh;
+        max-width: 300vw;
+        transform: translate(-52.717895%, -50%);
+    }
     body.pd-body--bmh.bmh--original .bmh-shield-rig { scale: .8; }
 }
 @media (max-width: 720px), (hover: none) and (pointer: coarse) {
     body.pd-body--bmh.bmh--original .bmh-portrait-anchor { opacity: .6; }
 }
 @media (max-width: 720px) and (orientation: portrait) {
+    body.pd-body--bmh.bmh--original .bmh-art { left: 0; transform: none; }
     body.pd-body--bmh.bmh--original .bmh-pop-panel { width: min(190vw, 156.5dvh); }
     body.pd-body--bmh.bmh--original .bmh-cd-anchor { left: 50%; width: 116px; bottom: max(76px, env(safe-area-inset-bottom)); }
     body.pd-body--bmh.bmh--original .bmh-cd-anchor .bmh-cd-case { z-index: 1; }
@@ -273,7 +280,7 @@ body.bmh--original.has-entrance .bmh-petal-flight {
         filter: blur(10px);
     }
     body.pd-body--bmh.bmh--original .bmh-cd-anchor .bmh-cd figcaption span:last-child { margin-top: 6px; font-size: 18px; }
-    body.pd-body--bmh.bmh--original .bmh-shield-rig { left: -70.2%; top: 65px; width: 235%; height: auto; aspect-ratio: 1366 / 768; }
+    body.pd-body--bmh.bmh--original .bmh-shield-rig { left: -70.255065%; top: 65px; width: 235%; height: auto; aspect-ratio: 1366 / 768; }
     body.pd-body--bmh.bmh--original .bmh-portrait-anchor { width: 240vw; }
     body.pd-body--bmh.bmh--original .bmh-portrait-anchor--left { left: calc(-50vw + 25px); }
     body.pd-body--bmh.bmh--original .bmh-portrait-anchor--right { left: -110vw; right: auto; }
