@@ -18,8 +18,8 @@
     const contactShadow = shieldVisual.cloneNode(true);
     contactShadow.setAttribute('class', 'bmh-shield-contact-shadow');
     shieldRig.prepend(contactShadow);
-    const storageKey = 'bmh-original-petal-settings';
-    const settings = { amount: 24, speed: 35, glow: 18 };
+    const storageKey = 'bmh-original-petal-settings-v2';
+    const settings = { amount: 40, speed: 70, glow: 15 };
     try {
         const saved = JSON.parse(localStorage.getItem(storageKey));
         for (const key of ['amount', 'speed', 'glow']) {

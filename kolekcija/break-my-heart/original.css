@@ -1,14 +1,21 @@
 /* This file is loaded by the original page only. */
+@font-face {
+    font-family: "Europa Grotesk";
+    src: url("/assets/fonts/EuropaGroteskSH-Bold.otf") format("opentype");
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+}
 body.pd-body--bmh.bmh--original {
     --bmh-slam-duration: 840ms;
     --bmh-slam-delay: 320ms;
-    --bmh-glow-near: 1.44px;
-    --bmh-glow-far: 7.2px;
-    --bmh-glow-softness: .18px;
-    --bmh-glow-white-alpha: .126;
-    --bmh-glow-outer-alpha: .108;
-    --bmh-glow-brightness: 1.081;
-    --bmh-glow-contrast: .987;
+    --bmh-glow-near: 1.2px;
+    --bmh-glow-far: 6px;
+    --bmh-glow-softness: .15px;
+    --bmh-glow-white-alpha: .105;
+    --bmh-glow-outer-alpha: .09;
+    --bmh-glow-brightness: 1.067;
+    --bmh-glow-contrast: .990;
     --bmh-surface-bloom: brightness(var(--bmh-glow-brightness)) contrast(var(--bmh-glow-contrast));
     --bmh-glow-filter: drop-shadow(0 0 var(--bmh-glow-far) rgb(255 255 255 / var(--bmh-glow-outer-alpha)));
     --bmh-text-glow: 0 0 var(--bmh-glow-near) rgb(255 255 255 / var(--bmh-glow-white-alpha)), 0 0 var(--bmh-glow-far) rgb(255 255 255 / var(--bmh-glow-outer-alpha));
@@ -32,7 +39,15 @@ body.pd-body--bmh.bmh--original .bmh-portrait-anchor .bmh-portrait--left { left:
 body.pd-body--bmh.bmh--original .bmh-portrait-anchor .bmh-portrait--right { left: 64.71449%; width: 35.28551%; height: 94.92188%; }
 body.pd-body--bmh.bmh--original .bmh-corner-marks { position: fixed; inset: 0; z-index: 7; pointer-events: none; }
 body.pd-body--bmh.bmh--original .bmh-mark { top: max(14px, env(safe-area-inset-top)); font-size: clamp(36px, 3.655vw, 50px); }
-body.pd-body--bmh.bmh--original .bmh-mark--urboo { left: max(14px, env(safe-area-inset-left)); }
+body.pd-body--bmh.bmh--original .bmh-mark--urboo { left: max(14px, env(safe-area-inset-left)); width: clamp(100px, 9.9vw, 135px); transform: none; line-height: 0; }
+body.bmh--original .bmh-urboo-image {
+    display: block;
+    width: 100%;
+    aspect-ratio: 998 / 280;
+    background-color: currentColor;
+    -webkit-mask: url("/break-my-heart/optimized/urboo-text.webp") center / contain no-repeat;
+    mask: url("/break-my-heart/optimized/urboo-text.webp") center / contain no-repeat;
+}
 body.pd-body--bmh.bmh--original .bmh-mark--date { right: max(9px, env(safe-area-inset-right)); }
 /* Anchor the complete CD, including its label and price, above the viewport edge. */
 body.pd-body--bmh.bmh--original .bmh-cd-anchor {
@@ -67,7 +82,7 @@ body.pd-body--bmh.bmh--original .bmh-shield-rig :is(.bmh-shield, .bmh-spray, .bm
     height: 55.46875%;
     aspect-ratio: auto;
 }
-body.pd-body--bmh.bmh--original .bmh-shield-rig .bmh-draw { left: 51.15%; top: 32.25%; font-size: 3.91cqh; }
+body.pd-body--bmh.bmh--original .bmh-shield-rig .bmh-draw { left: 51.15%; top: 32.25%; font-family: "Europa Grotesk", var(--bmh-type); font-size: 3.91cqh; letter-spacing: -.035em; }
 body.bmh--original.is-shield-entering .bmh-shield-rig { z-index: 8; }
 body.bmh--original.is-shield-entering .bmh-spray { display: none; }
 body.bmh--original.is-shield-entering .bmh-draw { opacity: 0; }
@@ -236,6 +251,9 @@ body.bmh--original.has-entrance .bmh-petal-flight {
 @keyframes bmh-original-cd-in {
     from { opacity: 0; transform: translate3d(0, 48cqh, 0); }
     to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@media (max-width: 720px), (hover: none) and (pointer: coarse) {
+    body.pd-body--bmh.bmh--original .bmh-portrait-anchor { opacity: .6; }
 }
 @media (max-width: 720px) and (orientation: portrait) {
     body.pd-body--bmh.bmh--original .bmh-pop-panel { width: min(190vw, 156.5dvh); }

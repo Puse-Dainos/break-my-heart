@@ -4210,7 +4210,7 @@ body.pd-body--home .pd-artist-announce-photo img {
     object-position: center 18%;
 }
 body.pd-body--home .pd-artist-announce-photo img.pd-announce-banner {
-    object-fit: contain;
+    object-fit: cover;
     object-position: center;
     background: #fff;
 }
