@@ -352,7 +352,7 @@
         drawingOfferTimer = setTimeout(checkDrawingIdle, 1500);
     }
     function recordShieldActivity() {
-        if (!isOriginal || drawingLocked || hasIdleReset) return;
+        if (!isOriginal || !drawingStarted || drawingLocked || hasIdleReset) return;
         lastDrawingActivity = performance.now();
         if (shieldIdleTimer === null && pop.hidden && !offerClosing && offerRevealTimer === null) {
             shieldIdleTimer = setTimeout(checkShieldIdle, 15000);
@@ -360,7 +360,7 @@
     }
     function checkShieldIdle() {
         shieldIdleTimer = null;
-        if (drawingLocked || hasIdleReset || !pop.hidden || offerClosing || offerRevealTimer !== null) return;
+        if (!drawingStarted || drawingLocked || hasIdleReset || !pop.hidden || offerClosing || offerRevealTimer !== null) return;
         const remaining = 15000 - (performance.now() - lastDrawingActivity);
         if (remaining > 0) {
             shieldIdleTimer = setTimeout(checkShieldIdle, remaining);
@@ -583,7 +583,7 @@
         document.body.classList.remove('is-offer-flashing');
         if (isOriginal) {
             pop.inert = true;
-            await applyCleanShield();
+            if (drawingStarted) await applyCleanShield();
         }
         document.body.classList.remove('is-offer-open');
         if (isOriginal) document.body.classList.add('is-offer-closing');
